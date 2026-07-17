@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - 留言板</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body class="auth-page">
+    <div class="auth-container">
+        <div class="auth-card fade-in">
+            <div class="auth-header">
+                <h1>👋 欢迎回来</h1>
+                <p>登录你的账号，继续分享你的想法</p>
+            </div>
+            
+            <div id="loginError" class="alert alert-error" style="display: none;"></div>
+            
+            <form id="loginForm" action="/login" method="POST" class="auth-form">
+                <input type="hidden" name="redirect" value="<%= redirect %>">
+                
+                <div class="form-group">
+                    <label for="username">用户名</label>
+                    <input type="text" id="username" name="username" placeholder="请输入用户名" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="password">密码</label>
+                    <input type="password" id="password" name="password" placeholder="请输入密码" required>
+                </div>
+                
+                <button type="submit" id="loginBtn" class="btn btn-primary btn-lg btn-block">登录</button>
+            </form>
+            
+            <div class="auth-footer">
+                <p>还没有账号？<a href="/register">立即注册</a></p>
+                <a href="/" class="back-link">← 返回首页</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            if (!window.fetch) {
+                return;
+            }
+
+            const form = document.getElementById('loginForm');
+            const btn = document.getElementById('loginBtn');
+            const errorEl = document.getElementById('loginError');
+            const usernameInput = document.getElementById('username');
+            const passwordInput = document.getElementById('password');
+
+            form.addEventListener('submit', async function(e) {
+                e.preventDefault();
+
+                const username = usernameInput.value.trim();
+                const password = passwordInput.value.trim();
+                const redirectInput = form.querySelector('input[name="redirect"]');
+                const redirect = redirectInput ? redirectInput.value : '/';
+
+                if (!username || !password) {
+                    showError('请填写用户名和密码');
+                    return;
+                }
+
+                showLoading(true);
+                hideError();
+
+                try {
+                    const response = await fetch('/login', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json'
+                        },
+                        credentials: 'same-origin',
+                        body: JSON.stringify({ username, password, redirect })
+                    });
+
+                    const data = await response.json();
+
+                    if (response.ok && data.success) {
+                        window.location.href = data.redirectUrl;
+                    } else {
+                        showError(data.error || '登录失败，请稍后重试');
+                    }
+                } catch (error) {
+                    console.error('登录请求失败:', error);
+                    showError('网络请求失败，请稍后重试');
+                } finally {
+                    showLoading(false);
+                }
+            });
+
+            function showLoading(isLoading) {
+                if (isLoading) {
+                    btn.disabled = true;
+                    btn.textContent = '登录中...';
+                    btn.classList.add('btn-loading');
+                } else {
+                    btn.disabled = false;
+                    btn.textContent = '登录';
+                    btn.classList.remove('btn-loading');
+                }
+            }
+
+            function showError(message) {
+                errorEl.textContent = message;
+                errorEl.style.display = 'block';
+                errorEl.classList.add('fade-in');
+            }
+
+            function hideError() {
+                errorEl.style.display = 'none';
+                errorEl.textContent = '';
+                errorEl.classList.remove('fade-in');
+            }
+
+            usernameInput.addEventListener('input', hideError);
+            passwordInput.addEventListener('input', hideError);
+        });
+    </script>
+</body>
+</html>

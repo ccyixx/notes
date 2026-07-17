@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心 - 留言板</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar">
+        <div class="container">
+            <a href="/" class="logo">📝 留言板</a>
+            <div class="nav-links">
+                <span class="welcome-text">欢迎，<%= user.username %></span>
+                <a href="/profile" class="nav-link active">个人中心</a>
+                <a href="/" class="nav-link">首页</a>
+                <form action="/logout" method="POST" style="display: inline;">
+                    <button type="submit" class="btn btn-outline btn-sm">退出登录</button>
+                </form>
+                <% if (isAdmin) { %>
+                    <a href="/admin/dashboard" class="btn btn-primary btn-sm">管理后台</a>
+                <% } %>
+            </div>
+        </div>
+    </nav>
+
+    <main class="main-content">
+        <div class="container">
+            <% if (success) { %>
+                <div class="alert alert-success fade-in">
+                    <strong>✅ 更新成功！</strong>
+                </div>
+            <% } %>
+            
+            <% if (error) { %>
+                <div class="alert alert-error fade-in">
+                    <strong>❌ 更新失败，请稍后重试</strong>
+                </div>
+            <% } %>
+
+            <!-- 个人信息卡片 -->
+            <div class="profile-section">
+                <div class="card profile-card fade-in">
+                    <div class="profile-header">
+                        <div class="profile-avatar"><%= profileUser.username.charAt(0).toUpperCase() %></div>
+                        <div class="profile-info">
+                            <h2 class="profile-name"><%= profileUser.username %></h2>
+                            <p class="profile-join-date">加入于 <%= new Date(profileUser.created_at).toLocaleDateString('zh-CN') %></p>
+                        </div>
+                    </div>
+                    
+                    <div class="profile-details">
+                        <h3>📋 个人信息</h3>
+                        <form action="/profile" method="POST" class="profile-form">
+                            <div class="form-group">
+                                <label>用户名</label>
+                                <input type="text" value="<%= profileUser.username %>" disabled class="disabled-input">
+                            </div>
+                            <div class="form-group">
+                                <label>邮箱</label>
+                                <input type="email" name="email" value="<%= profileUser.email || '' %>" placeholder="请输入邮箱">
+                            </div>
+                            <button type="submit" class="btn btn-primary">保存修改</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- 我的留言 -->
+                <div class="card fade-in">
+                    <h3 class="card-title">💬 我的留言 (<%= messages.length %>)</h3>
+                    <% if (messages.length === 0) { %>
+                        <div class="empty-state">
+                            <div class="empty-icon">📝</div>
+                            <p>你还没有发表过留言</p>
+                            <a href="/" class="btn btn-primary btn-sm">去发表留言</a>
+                        </div>
+                    <% } else { %>
+                        <div class="my-messages-list">
+                            <% messages.forEach(msg => { %>
+                                <div class="my-message-item">
+                                    <div class="my-message-content"><%= msg.content %></div>
+                                    <div class="my-message-meta">
+                                        <span class="message-time"><%= new Date(msg.created_at).toLocaleString('zh-CN') %></span>
+                                    </div>
+                                </div>
+                            <% }) %>
+                        </div>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2024 留言板系统</p>
+        </div>
+    </footer>
+
+    <script>
+        setTimeout(() => {
+            document.querySelectorAll('.alert').forEach(alert => {
+                alert.style.animation = 'fadeOut 0.3s ease';
+                setTimeout(() => alert.remove(), 300);
+            });
+        }, 3000);
+    </script>
+</body>
+</html>

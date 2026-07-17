@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>留言管理 - 管理后台</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body class="admin-page">
+    <div class="admin-layout">
+        <!-- 侧边栏 -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+            <h2>⚙️ 管理后台</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/admin/dashboard" class="sidebar-link">
+                    <span>📊 仪表板</span>
+                </a>
+                <a href="/admin/users" class="sidebar-link">
+                    <span>👥 用户管理</span>
+                </a>
+                <a href="/admin/messages" class="sidebar-link active">
+                    <span>💬 留言管理</span>
+                </a>
+                <a href="/" class="sidebar-link">
+                    <span>🏠 返回首页</span>
+                </a>
+            </nav>
+        </aside>
+
+        <!-- 主内容区 -->
+        <main class="admin-main">
+            <header class="admin-header-bar">
+                <div class="header-content">
+                    <h1>留言管理</h1>
+                    <div class="header-actions">
+                        <span class="admin-welcome">欢迎，<%= user.username %></span>
+                        <form action="/admin/logout" method="POST" style="display: inline;">
+                            <button type="submit" class="btn btn-outline btn-sm">退出登录</button>
+                        </form>
+                    </div>
+                </div>
+            </header>
+
+            <div class="admin-content">
+                <div class="card">
+                    <h3 class="card-title">💬 留言列表 (<%= messages.length %>)</h3>
+                    <% if (messages.length === 0) { %>
+                        <div class="empty-state">
+                            <div class="empty-icon">💬</div>
+                            <p>暂无留言</p>
+                        </div>
+                    <% } else { %>
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>作者</th>
+                                        <th>内容</th>
+                                        <th>时间</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <% messages.forEach(msg => { %>
+                                        <tr data-id="<%= msg.id %>">
+                                            <td><%= msg.id %></td>
+                                            <td><%= msg.username %></td>
+                                            <td class="content-cell"><%= msg.content %></td>
+                                            <td><%= new Date(msg.created_at).toLocaleString('zh-CN') %></td>
+                                            <td>
+                                                <button class="btn btn-danger btn-sm" onclick="deleteMessage(<%= msg.id %>)">删除</button>
+                                            </td>
+                                        </tr>
+                                    <% }) %>
+                                </tbody>
+                            </table>
+                        </div>
+                    <% } %>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        async function deleteMessage(id) {
+            if (!confirm('确定要删除这条留言吗？')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/admin/messages/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                if (response.ok) {
+                    const row = document.querySelector(`tr[data-id="${id}"]`);
+                    if (row) {
+                        row.style.animation = 'fadeOut 0.3s ease';
+                        setTimeout(() => row.remove(), 300);
+                    }
+                } else {
+                    alert('删除失败，请稍后重试');
+                }
+            } catch (error) {
+                console.error(error);
+                alert('删除失败，请稍后重试');
+            }
+        }
+    </script>
+</body>
+</html>

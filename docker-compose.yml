@@ -1,0 +1,35 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - NODE_ENV=production
+      - SESSION_SECRET=your-super-secret-key-change-in-production
+    networks:
+      - message-board-network
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    ports:
+      - "8081:80"
+    depends_on:
+      - api
+    environment:
+      - API_HOST=api
+    networks:
+      - message-board-network
+
+networks:
+  message-board-network:
+    driver: bridge
+
+volumes:
+  data:
+    driver: local

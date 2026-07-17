@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户管理 - 管理后台</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body class="admin-page">
+    <div class="admin-layout">
+        <!-- 侧边栏 -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+            <h2>⚙️ 管理后台</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/admin/dashboard" class="sidebar-link">
+                    <span>📊 仪表板</span>
+                </a>
+                <a href="/admin/users" class="sidebar-link active">
+                    <span>👥 用户管理</span>
+                </a>
+                <a href="/admin/messages" class="sidebar-link">
+                    <span>💬 留言管理</span>
+                </a>
+                <a href="/" class="sidebar-link">
+                    <span>🏠 返回首页</span>
+                </a>
+            </nav>
+        </aside>
+
+        <!-- 主内容区 -->
+        <main class="admin-main">
+            <header class="admin-header-bar">
+                <div class="header-content">
+                    <h1>用户管理</h1>
+                    <div class="header-actions">
+                        <span class="admin-welcome">欢迎，<%= user.username %></span>
+                        <form action="/admin/logout" method="POST" style="display: inline;">
+                            <button type="submit" class="btn btn-outline btn-sm">退出登录</button>
+                        </form>
+                    </div>
+                </div>
+            </header>
+
+            <div class="admin-content">
+                <div class="card">
+                    <h3 class="card-title">👥 用户列表 (<%= users.length %>)</h3>
+                    <% if (users.length === 0) { %>
+                        <div class="empty-state">
+                            <div class="empty-icon">👥</div>
+                            <p>暂无用户</p>
+                        </div>
+                    <% } else { %>
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>用户名</th>
+                                        <th>邮箱</th>
+                                        <th>角色</th>
+                                        <th>状态</th>
+                                        <th>注册时间</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <% users.forEach(u => { %>
+                                        <tr data-id="<%= u.id %>">
+                                            <td><%= u.id %></td>
+                                            <td>
+                                                <div class="user-cell">
+                                                    <span class="user-avatar"><%= u.username.charAt(0).toUpperCase() %></span>
+                                                    <span><%= u.username %></span>
+                                                </div>
+                                            </td>
+                                            <td><%= u.email || '-' %></td>
+                                            <td>
+                                                <span class="badge <%= u.role === 'admin' ? 'badge-primary' : 'badge-secondary' %>">
+                                                    <%= u.role === 'admin' ? '管理员' : '普通用户' %>
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <button class="status-toggle" onclick="toggleStatus(<%= u.id %>)">
+                                                    <span class="status-dot <%= u.status === 1 ? 'active' : 'inactive' %>"></span>
+                                                    <%= u.status === 1 ? '正常' : '禁用' %>
+                                                </button>
+                                            </td>
+                                            <td><%= new Date(u.created_at).toLocaleString('zh-CN') %></td>
+                                            <td>
+                                                <% if (u.role !== 'admin' && u.id !== user.id) { %>
+                                                    <button class="btn btn-danger btn-sm" onclick="deleteUser(<%= u.id %>)">删除</button>
+                                                <% } %>
+                                            </td>
+                                        </tr>
+                                    <% }) %>
+                                </tbody>
+                            </table>
+                        </div>
+                    <% } %>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        async function toggleStatus(userId) {
+            try {
+                const response = await fetch(`/admin/users/${userId}/status`, {
+                    method: 'PUT'
+                });
+                
+                if (response.ok) {
+                    location.reload();
+                } else {
+                    alert('操作失败，请稍后重试');
+                }
+            } catch (error) {
+                console.error(error);
+                alert('操作失败，请稍后重试');
+            }
+        }
+        
+        async function deleteUser(userId) {
+            if (!confirm('确定要删除该用户吗？该用户的所有留言也将被删除！')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/admin/users/${userId}`, {
+                    method: 'DELETE'
+                });
+                
+                if (response.ok) {
+                    const row = document.querySelector(`tr[data-id="${userId}"]`);
+                    if (row) {
+                        row.style.animation = 'fadeOut 0.3s ease';
+                        setTimeout(() => row.remove(), 300);
+                    }
+                } else {
+                    alert('删除失败，请稍后重试');
+                }
+            } catch (error) {
+                console.error(error);
+                alert('删除失败，请稍后重试');
+            }
+        }
+    </script>
+</body>
+</html>

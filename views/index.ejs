@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>留言板 - 分享你的想法</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar">
+        <div class="container">
+            <a href="/" class="logo">📝 留言板</a>
+            <div class="nav-links">
+                <% if (isLoggedIn) { %>
+                    <span class="welcome-text">欢迎，<%= user.username %></span>
+                    <a href="/profile" class="nav-link">个人中心</a>
+                    <form action="/logout" method="POST" style="display: inline;">
+                        <button type="submit" class="btn btn-outline btn-sm">退出登录</button>
+                    </form>
+                    <% if (isAdmin) { %>
+                        <a href="/admin/dashboard" class="btn btn-primary btn-sm">管理后台</a>
+                    <% } %>
+                <% } else { %>
+                    <a href="/login" class="nav-link">登录</a>
+                    <a href="/register" class="btn btn-primary btn-sm">注册</a>
+                <% } %>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主内容区 -->
+    <main class="main-content">
+        <div class="container">
+            <!-- 提示信息 -->
+            <% if (success) { %>
+                <div class="alert alert-success fade-in">
+                    <% if (success === 'registered') { %>
+                        <strong>🎉 注册成功！</strong> 欢迎加入我们！
+                    <% } else { %>
+                        <strong>✅ 操作成功！</strong>
+                    <% } %>
+                </div>
+            <% } %>
+            
+            <% if (typeof error !== 'undefined' && error) { %>
+                <div class="alert alert-error fade-in">
+                    <% if (error === 'empty') { %>请输入留言内容
+                    <% } else if (error === 'toolong') { %>留言内容不能超过500字符
+                    <% } else { %>操作失败，请稍后重试
+                    <% } %>
+                </div>
+            <% } %>
+
+            <!-- 发表留言表单 -->
+            <% if (isLoggedIn) { %>
+                <div class="card form-card fade-in">
+                    <h3 class="card-title">✍️ 发表留言</h3>
+                    <form action="/message" method="POST" id="messageForm">
+                        <div class="form-group">
+                            <textarea 
+                                id="content" 
+                                name="content" 
+                                placeholder="分享你的想法..." 
+                                maxlength="500"
+                                required
+                            ></textarea>
+                            <div class="char-count">
+                                <span id="charCount">0</span>/500
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-lg">发布留言</button>
+                    </form>
+                </div>
+            <% } else { %>
+                <div class="card guest-card fade-in">
+                    <div class="guest-card-content">
+                        <h3>👋 欢迎来到留言板</h3>
+                        <p>登录后即可发表留言，与大家互动交流</p>
+                        <div class="guest-actions">
+                            <a href="/login" class="btn btn-primary">立即登录</a>
+                            <a href="/register" class="btn btn-outline">注册账号</a>
+                        </div>
+                    </div>
+                </div>
+            <% } %>
+
+            <!-- 留言列表 -->
+            <div class="messages-section">
+                <h2 class="section-title">💬 留言列表</h2>
+                <% if (messages.length === 0) { %>
+                    <div class="empty-state">
+                        <div class="empty-icon">📭</div>
+                        <p>暂无留言，快来第一个发言吧！</p>
+                    </div>
+                <% } else { %>
+                    <div class="messages-grid">
+                        <% messages.forEach(msg => { %>
+                            <div class="message-card fade-in" data-id="<%= msg.id %>">
+                                <div class="message-header">
+                                    <div class="author-info">
+                                        <div class="avatar"><%= msg.username.charAt(0).toUpperCase() %></div>
+                                        <div class="author-details">
+                                            <span class="author-name"><%= msg.username %></span>
+                                            <span class="message-time"><%= new Date(msg.created_at).toLocaleString('zh-CN') %></span>
+                                        </div>
+                                    </div>
+                                    <% if (msg.isOwner) { %>
+                                        <button class="delete-btn" onclick="deleteMessage(<%= msg.id %>)" title="删除留言">
+                                            🗑️
+                                        </button>
+                                    <% } %>
+                                </div>
+                                <div class="message-content"><%= msg.content %></div>
+                            </div>
+                        <% }) %>
+                    </div>
+                <% } %>
+            </div>
+        </div>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2024 留言板系统 - 用心交流</p>
+            <a href="/admin/login" class="admin-footer-link">🔐 管理后台</a>
+        </div>
+    </footer>
+
+    <script>
+        // 字数统计
+        const contentTextarea = document.getElementById('content');
+        const charCountSpan = document.getElementById('charCount');
+        
+        if (contentTextarea && charCountSpan) {
+            contentTextarea.addEventListener('input', () => {
+                charCountSpan.textContent = contentTextarea.value.length;
+            });
+        }
+        
+        // 删除留言
+        async function deleteMessage(id) {
+            if (!confirm('确定要删除这条留言吗？')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/message/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                if (response.ok) {
+                    const card = document.querySelector(`.message-card[data-id="${id}"]`);
+                    if (card) {
+                        card.style.animation = 'fadeOut 0.3s ease';
+                        setTimeout(() => card.remove(), 300);
+                    }
+                } else {
+                    alert('删除失败，请稍后重试');
+                }
+            } catch (error) {
+                console.error(error);
+                alert('删除失败，请稍后重试');
+            }
+        }
+        
+        // 自动关闭提示
+        setTimeout(() => {
+            document.querySelectorAll('.alert').forEach(alert => {
+                alert.style.animation = 'fadeOut 0.3s ease';
+                setTimeout(() => alert.remove(), 300);
+            });
+        }, 3000);
+    </script>
+</body>
+</html>

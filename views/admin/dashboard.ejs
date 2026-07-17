@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>仪表板 - 管理后台</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body class="admin-page">
+    <div class="admin-layout">
+        <!-- 侧边栏 -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+            <h2>⚙️ 管理后台</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/admin/dashboard" class="sidebar-link active">
+                    <span>📊 仪表板</span>
+                </a>
+                <a href="/admin/users" class="sidebar-link">
+                    <span>👥 用户管理</span>
+                </a>
+                <a href="/admin/messages" class="sidebar-link">
+                    <span>💬 留言管理</span>
+                </a>
+                <a href="/" class="sidebar-link">
+                    <span>🏠 返回首页</span>
+                </a>
+            </nav>
+        </aside>
+
+        <!-- 主内容区 -->
+        <main class="admin-main">
+            <header class="admin-header-bar">
+                <div class="header-content">
+                    <h1>仪表板</h1>
+                    <div class="header-actions">
+                        <span class="admin-welcome">欢迎，<%= user.username %></span>
+                        <form action="/admin/logout" method="POST" style="display: inline;">
+                            <button type="submit" class="btn btn-outline btn-sm">退出登录</button>
+                        </form>
+                    </div>
+                </div>
+            </header>
+
+            <div class="admin-content">
+                <!-- 统计卡片 -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon">👥</div>
+                        <div class="stat-details">
+                            <h3 class="stat-value"><%= stats.userCount %></h3>
+                            <p class="stat-label">用户总数</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">💬</div>
+                        <div class="stat-details">
+                            <h3 class="stat-value"><%= stats.messageCount %></h3>
+                            <p class="stat-label">留言总数</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">📅</div>
+                        <div class="stat-details">
+                            <h3 class="stat-value"><%= stats.todayMessageCount %></h3>
+                            <p class="stat-label">今日新增</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 快捷操作 -->
+                <div class="card">
+                    <h3 class="card-title">🚀 快捷操作</h3>
+                    <div class="quick-actions">
+                        <a href="/admin/users" class="quick-action">
+                            <span class="action-icon">👥</span>
+                            <span class="action-text">用户管理</span>
+                        </a>
+                        <a href="/admin/messages" class="quick-action">
+                            <span class="action-icon">💬</span>
+                            <span class="action-text">留言管理</span>
+                        </a>
+                        <a href="/" class="quick-action">
+                            <span class="action-icon">🏠</span>
+                            <span class="action-text">查看前台</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>
