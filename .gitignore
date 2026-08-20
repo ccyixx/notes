@@ -1,0 +1,16 @@
+# Trae internal working documents & plan files
+.trae/
+
+# Dependencies at project root
+/node_modules/
+
+# Build output at root
+/dist/
+
+# Backup of old inner repo (renamed from notes/.git)
+notes/.git_BACKUP_DO_NOT_DELETE_IT/
+
+# Common build & OS artifacts
+*.log
+.DS_Store
+Thumbs.db
