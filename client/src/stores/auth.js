@@ -33,7 +33,7 @@ export const authStore = reactive({
     }
   },
 
-  async login(username, password, redirect = '/') {
+  async login(username, password, redirect = '/', captcha) {
     const response = await fetch('/api/login', {
       method: 'POST',
       headers: {
@@ -41,7 +41,7 @@ export const authStore = reactive({
         'Accept': 'application/json'
       },
       credentials: 'include',
-      body: JSON.stringify({ username, password, redirect })
+      body: JSON.stringify({ username, password, redirect, captcha })
     })
     const data = await response.json()
     if (data.success) {
