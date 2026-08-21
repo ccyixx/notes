@@ -8,9 +8,7 @@
             <h1>仪表板</h1>
             <div class="header-actions">
               <span class="admin-welcome">欢迎，{{ authStore.user?.username }}</span>
-              <form action="/admin/logout" method="POST" style="display: inline;" @submit.prevent="handleLogout">
-                <button type="submit" class="btn btn-outline btn-sm">退出登录</button>
-              </form>
+              <button class="btn btn-outline btn-sm" @click="handleLogout">退出登录</button>
             </div>
           </div>
         </header>

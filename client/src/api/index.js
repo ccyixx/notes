@@ -22,8 +22,8 @@ export async function apiFetch(url, options = {}) {
   return response
 }
 
-export async function getMessages() {
-  const response = await apiFetch('/api/messages')
+export async function getMessages(page = 1, limit = 20) {
+  const response = await apiFetch(`/api/messages?page=${page}&limit=${limit}`)
   return response.json()
 }
 
@@ -38,6 +38,14 @@ export async function createMessage(content) {
 export async function deleteMessage(id) {
   const response = await apiFetch(`/api/message/${id}`, {
     method: 'DELETE'
+  })
+  return response.json()
+}
+
+export async function updateMessage(id, content) {
+  const response = await apiFetch(`/api/message/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify({ content })
   })
   return response.json()
 }
@@ -79,8 +87,8 @@ export async function deleteUser(userId) {
   return response.json()
 }
 
-export async function getAdminMessages() {
-  const response = await apiFetch('/api/admin/messages')
+export async function getAdminMessages(page = 1, limit = 20) {
+  const response = await apiFetch(`/api/admin/messages?page=${page}&limit=${limit}`)
   return response.json()
 }
 
@@ -154,6 +162,34 @@ export async function approveTotpRequest(requestId) {
 export async function rejectTotpRequest(requestId) {
   const response = await apiFetch(`/api/admin/totp-requests/${requestId}/reject`, {
     method: 'POST'
+  })
+  return response.json()
+}
+
+// ==================== 注册 & 管理员登录 ====================
+
+export async function register(data) {
+  const response = await apiFetch('/api/register', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  })
+  return response.json()
+}
+
+export async function adminLogin(data) {
+  const response = await apiFetch('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  })
+  return response.json()
+}
+
+// ==================== 密码修改 ====================
+
+export async function changePassword(data) {
+  const response = await apiFetch('/api/profile/password', {
+    method: 'POST',
+    body: JSON.stringify(data)
   })
   return response.json()
 }

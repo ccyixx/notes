@@ -72,6 +72,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { authStore } from '../stores/auth'
+import { register } from '../api'
 import Alert from '../components/Alert.vue'
 
 const router = useRouter()
@@ -103,22 +104,12 @@ async function handleSubmit() {
   errorMsg.value = ''
 
   try {
-    const response = await fetch('/api/register', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      },
-      credentials: 'include',
-      body: JSON.stringify({
-        username: username.value,
-        email: email.value,
-        password: password.value,
-        confirmPassword: confirmPassword.value
-      })
+    const data = await register({
+      username: username.value,
+      email: email.value,
+      password: password.value,
+      confirmPassword: confirmPassword.value
     })
-
-    const data = await response.json()
 
     if (data.success) {
       await authStore.checkAuth()

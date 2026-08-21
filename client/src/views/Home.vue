@@ -51,8 +51,31 @@
               v-for="msg in messages"
               :key="msg.id"
               :message="msg"
+              :editingId="editingId"
               @delete="deleteMessage"
+              @edit="handleEdit"
+              @save="saveEdit"
+              @cancel="cancelEdit"
             />
+          </div>
+
+          <!-- 分页 -->
+          <div v-if="totalPages > 1" class="pagination">
+            <button
+              class="btn btn-outline btn-sm"
+              :disabled="page <= 1"
+              @click="goToPage(page - 1)"
+            >
+              <i class="fas fa-chevron-left"></i> 上一页
+            </button>
+            <span class="page-info">第 {{ page }} / {{ totalPages }} 页</span>
+            <button
+              class="btn btn-outline btn-sm"
+              :disabled="page >= totalPages"
+              @click="goToPage(page + 1)"
+            >
+              下一页 <i class="fas fa-chevron-right"></i>
+            </button>
           </div>
         </div>
       </div>
@@ -65,7 +88,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { authStore } from '../stores/auth'
-import { getMessages, createMessage, deleteMessage as apiDeleteMessage } from '../api'
+import { getMessages, createMessage, deleteMessage as apiDeleteMessage, updateMessage as apiUpdateMessage } from '../api'
 import Navbar from '../components/Navbar.vue'
 import Footer from '../components/Footer.vue'
 import MessageCard from '../components/MessageCard.vue'
@@ -77,6 +100,11 @@ const content = ref('')
 const submitting = ref(false)
 const success = ref(false)
 const error = ref(false)
+const page = ref(1)
+const totalPages = ref(1)
+const PAGE_LIMIT = 10
+const editingId = ref(null)
+const editingContent = ref('')
 
 const successMessage = computed(() => {
   return route.query.success === 'registered' ? '🎉 注册成功！欢迎加入我们！' : '✅ 操作成功！'
@@ -103,14 +131,43 @@ onMounted(async () => {
 
 async function loadMessages() {
   try {
-    const data = await getMessages()
+    const data = await getMessages(page.value, PAGE_LIMIT)
     messages.value = data.messages.map(msg => ({
       ...msg,
       isOwner: authStore.user && authStore.user.id === msg.user_id
     }))
+    totalPages.value = data.totalPages || 1
   } catch (e) {
     console.error('加载留言失败', e)
   }
+}
+
+function goToPage(p) {
+  page.value = p
+  loadMessages()
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+function handleEdit(msg) {
+  editingId.value = msg.id
+  editingContent.value = msg.content
+}
+
+async function saveEdit(id) {
+  if (!editingContent.value.trim()) return
+  try {
+    await apiUpdateMessage(id, editingContent.value.trim())
+    editingId.value = null
+    editingContent.value = ''
+    await loadMessages()
+  } catch (e) {
+    alert('编辑失败，请稍后重试')
+  }
+}
+
+function cancelEdit() {
+  editingId.value = null
+  editingContent.value = ''
 }
 
 async function submitMessage() {

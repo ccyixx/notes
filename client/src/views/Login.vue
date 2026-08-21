@@ -90,30 +90,33 @@
 </template>
 
 <script setup>
-import { ref, onUnmounted, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { authStore } from '../stores/auth'
-import { verifyLoginTotp } from '../api'
+import { useLogin } from '../composables/useLogin'
 import Alert from '../components/Alert.vue'
 
 const router = useRouter()
 const route = useRoute()
+
+const {
+  loading,
+  errorMsg,
+  lockMsg,
+  lockRemaining,
+  requireTotp,
+  totpCode,
+  startLockCountdown,
+  handleTotpVerify,
+  resetTotp
+} = useLogin()
 
 const username = ref('')
 const password = ref('')
 const captcha = ref('')
 const captchaSvg = ref('')
 const requireCaptcha = ref(false)
-const loading = ref(false)
-const errorMsg = ref('')
-const lockMsg = ref('')
-const lockRemaining = ref(0)
 const attemptCount = ref({ user: 0, ip: 0 })
-let lockTimer = null
-
-// 两步验证相关状态
-const requireTotp = ref(false)
-const totpCode = ref('')
 
 // 切换用户名时重置验证码与计数（不同用户间互不影响）
 watch(username, () => {
@@ -134,27 +137,6 @@ async function refreshCaptcha() {
     console.error('获取验证码失败')
   }
 }
-
-function startLockCountdown(seconds) {
-  lockRemaining.value = seconds
-  lockMsg.value = `账号已被锁定，请 ${seconds} 秒后重试`
-  if (lockTimer) clearInterval(lockTimer)
-  lockTimer = setInterval(() => {
-    lockRemaining.value--
-    if (lockRemaining.value <= 0) {
-      clearInterval(lockTimer)
-      lockTimer = null
-      lockMsg.value = ''
-      errorMsg.value = ''
-    } else {
-      lockMsg.value = `账号已被锁定，请 ${lockRemaining.value} 秒后重试`
-    }
-  }, 1000)
-}
-
-onUnmounted(() => {
-  if (lockTimer) clearInterval(lockTimer)
-})
 
 async function handleSubmit() {
   if (lockRemaining.value > 0) return
@@ -208,36 +190,6 @@ async function handleSubmit() {
         errorMsg.value = ''
       } else {
         lockMsg.value = ''
-      }
-    }
-  } catch (e) {
-    errorMsg.value = '网络请求失败，请稍后重试'
-  } finally {
-    loading.value = false
-  }
-}
-
-async function handleTotpVerify() {
-  if (lockRemaining.value > 0) return
-  if (!totpCode.value || totpCode.value.length !== 6) {
-    errorMsg.value = '请输入 6 位验证码'
-    return
-  }
-  loading.value = true
-  errorMsg.value = ''
-  try {
-    const data = await verifyLoginTotp(totpCode.value)
-    if (data.success) {
-      await authStore.checkAuth()
-      requireTotp.value = false
-      totpCode.value = ''
-      router.push(data.redirectUrl || '/')
-    } else {
-      errorMsg.value = data.error || '验证码错误'
-      totpCode.value = ''
-      if (data.locked && data.remainingSeconds > 0) {
-        startLockCountdown(data.remainingSeconds)
-        errorMsg.value = ''
       }
     }
   } catch (e) {

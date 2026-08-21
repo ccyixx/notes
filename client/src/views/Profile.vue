@@ -52,6 +52,30 @@
             </div>
           </div>
 
+          <!-- 密码修改 -->
+          <div class="card fade-in" style="margin-top: 20px;">
+            <h3 class="card-title">🔑 修改密码</h3>
+            <Alert v-if="pwSuccess" type="success" message="✅ 密码修改成功！" />
+            <Alert v-if="pwError" type="error" :message="pwErrorMsg" />
+            <form @submit.prevent="handleChangePassword" class="profile-form">
+              <div class="form-group">
+                <label>当前密码</label>
+                <input type="password" v-model="passwordForm.oldPassword" placeholder="输入当前密码" required>
+              </div>
+              <div class="form-group">
+                <label>新密码</label>
+                <input type="password" v-model="passwordForm.newPassword" placeholder="输入新密码（至少 6 位）" required minlength="6">
+              </div>
+              <div class="form-group">
+                <label>确认新密码</label>
+                <input type="password" v-model="passwordForm.confirmPassword" placeholder="再次输入新密码" required minlength="6">
+              </div>
+              <button type="submit" class="btn btn-primary" :disabled="pwSubmitting">
+                {{ pwSubmitting ? '修改中...' : '修改密码' }}
+              </button>
+            </form>
+          </div>
+
           <div class="card fade-in totp-card">
             <h3 class="card-title">🔒 两步验证 (TOTP)</h3>
 
@@ -149,7 +173,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { getProfile, updateProfile as apiUpdateProfile, getTotpStatus, setupTotp, enableTotp, disableTotp, submitUnbindRequest } from '../api'
+import { getProfile, updateProfile as apiUpdateProfile, getTotpStatus, setupTotp, enableTotp, disableTotp, submitUnbindRequest, changePassword } from '../api'
 import { authStore } from '../stores/auth'
 import Navbar from '../components/Navbar.vue'
 import Footer from '../components/Footer.vue'
@@ -179,6 +203,17 @@ const hasPendingRequest = ref(false)
 const showUnbindConfirm = ref(false)
 const showUnbindReason = ref(false)
 const unbindReason = ref('')
+
+// 密码修改
+const passwordForm = ref({
+  oldPassword: '',
+  newPassword: '',
+  confirmPassword: ''
+})
+const pwSuccess = ref(false)
+const pwError = ref(false)
+const pwErrorMsg = ref('')
+const pwSubmitting = ref(false)
 const unbindReasons = [
   { value: '换设备了', label: '换设备了' },
   { value: '忘记密码了', label: '忘记密码了' },
@@ -231,6 +266,48 @@ async function updateProfile() {
   } catch (e) {
     error.value = true
     setTimeout(() => error.value = false, 3000)
+  }
+}
+
+async function handleChangePassword() {
+  pwError.value = false
+  pwErrorMsg.value = ''
+
+  if (!passwordForm.value.oldPassword) {
+    pwError.value = true
+    pwErrorMsg.value = '请输入当前密码'
+    return
+  }
+  if (passwordForm.value.newPassword.length < 6) {
+    pwError.value = true
+    pwErrorMsg.value = '新密码至少 6 位'
+    return
+  }
+  if (passwordForm.value.newPassword !== passwordForm.value.confirmPassword) {
+    pwError.value = true
+    pwErrorMsg.value = '两次输入的新密码不一致'
+    return
+  }
+
+  pwSubmitting.value = true
+  try {
+    const data = await changePassword({
+      oldPassword: passwordForm.value.oldPassword,
+      newPassword: passwordForm.value.newPassword
+    })
+    if (data.success) {
+      pwSuccess.value = true
+      passwordForm.value = { oldPassword: '', newPassword: '', confirmPassword: '' }
+      setTimeout(() => pwSuccess.value = false, 3000)
+    } else {
+      pwError.value = true
+      pwErrorMsg.value = data.error === 'wrong_password' ? '当前密码错误' : (data.error || '修改失败')
+    }
+  } catch (e) {
+    pwError.value = true
+    pwErrorMsg.value = '网络请求失败，请稍后重试'
+  } finally {
+    pwSubmitting.value = false
   }
 }
 
