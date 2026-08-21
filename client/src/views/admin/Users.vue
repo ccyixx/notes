@@ -31,6 +31,8 @@
                     <th>邮箱</th>
                     <th>角色</th>
                     <th>状态</th>
+                    <th>TOTP</th>
+                    <th>最近登录</th>
                     <th>注册时间</th>
                     <th>操作</th>
                   </tr>
@@ -40,7 +42,7 @@
                     <td>{{ u.id }}</td>
                     <td>
                       <div class="user-cell">
-                        <span class="user-avatar">{{ u.username.charAt(0).toUpperCase() }}</span>
+                        <span class="user-avatar" :style="{ background: getAvatarColor(u.username) }">{{ u.username.charAt(0).toUpperCase() }}</span>
                         <span>{{ u.username }}</span>
                       </div>
                     </td>
@@ -56,6 +58,12 @@
                         {{ u.status === 1 ? '正常' : '禁用' }}
                       </button>
                     </td>
+                    <td>
+                      <span :class="['badge', u.totp_enabled ? 'badge-success' : 'badge-secondary']">
+                        {{ u.totp_enabled ? '已启用' : '未启用' }}
+                      </span>
+                    </td>
+                    <td>{{ formatDate(u.last_login) || '-' }}</td>
                     <td>{{ formatDate(u.created_at) }}</td>
                     <td>
                       <button
@@ -127,5 +135,19 @@ async function handleLogout() {
 
 function formatDate(dateStr) {
   return new Date(dateStr).toLocaleString('zh-CN')
+}
+
+const avatarColors = [
+  '#FFB3BA', '#BAFFC9', '#BAE1FF', '#FFFFBA',
+  '#E8BAFF', '#FFD4BA', '#BAFFF5', '#FFC8E8'
+]
+function getAvatarColor(username) {
+  if (!username) return 'linear-gradient(135deg, var(--primary-color), var(--primary-soft))'
+  let hash = 0
+  for (let i = 0; i < username.length; i++) {
+    hash = username.charCodeAt(i) + ((hash << 5) - hash)
+  }
+  const idx = Math.abs(hash) % avatarColors.length
+  return avatarColors[idx]
 }
 </script>

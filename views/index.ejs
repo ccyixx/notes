@@ -4,22 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>留言板 - 分享你的想法</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="/style.css">
 </head>
 <body>
     <!-- 导航栏 -->
     <nav class="navbar">
         <div class="container">
-            <a href="/" class="logo">📝 留言板</a>
+            <a href="/" class="logo"><i class="fas fa-leaf"></i> 留言板</a>
             <div class="nav-links">
                 <% if (isLoggedIn) { %>
-                    <span class="welcome-text">欢迎，<%= user.username %></span>
-                    <a href="/profile" class="nav-link">个人中心</a>
+                    <span class="welcome-text"><i class="fas fa-seedling"></i> 欢迎，<%= user.username %></span>
+                    <a href="/profile" class="nav-link"><i class="fas fa-id-card"></i> 个人中心</a>
                     <form action="/logout" method="POST" style="display: inline;">
-                        <button type="submit" class="btn btn-outline btn-sm">退出登录</button>
+                        <button type="submit" class="btn btn-outline btn-sm"><i class="fas fa-sign-out-alt"></i> 退出登录</button>
                     </form>
                     <% if (isAdmin) { %>
-                        <a href="/admin/dashboard" class="btn btn-primary btn-sm">管理后台</a>
+                        <a href="/admin/dashboard" class="btn btn-primary btn-sm"><i class="fas fa-crown"></i> 管理后台</a>
                     <% } %>
                 <% } else { %>
                     <a href="/login" class="nav-link">登录</a>
@@ -55,7 +56,7 @@
             <!-- 发表留言表单 -->
             <% if (isLoggedIn) { %>
                 <div class="card form-card fade-in">
-                    <h3 class="card-title">✍️ 发表留言</h3>
+                    <h3 class="card-title"><i class="fas fa-feather-alt"></i> 发表留言</h3>
                     <form action="/message" method="POST" id="messageForm">
                         <div class="form-group">
                             <textarea 
@@ -69,13 +70,13 @@
                                 <span id="charCount">0</span>/500
                             </div>
                         </div>
-                        <button type="submit" class="btn btn-primary btn-lg">发布留言</button>
+                        <button type="submit" class="btn btn-primary btn-lg"><i class="fas fa-paper-plane"></i> 发布留言</button>
                     </form>
                 </div>
             <% } else { %>
                 <div class="card guest-card fade-in">
                     <div class="guest-card-content">
-                        <h3>👋 欢迎来到留言板</h3>
+                        <h3><i class="fas fa-seedling"></i> 欢迎来到留言板</h3>
                         <p>登录后即可发表留言，与大家互动交流</p>
                         <div class="guest-actions">
                             <a href="/login" class="btn btn-primary">立即登录</a>
@@ -87,7 +88,7 @@
 
             <!-- 留言列表 -->
             <div class="messages-section">
-                <h2 class="section-title">💬 留言列表</h2>
+                <h2 class="section-title"><i class="fas fa-comments"></i> 留言列表</h2>
                 <% if (messages.length === 0) { %>
                     <div class="empty-state">
                         <div class="empty-icon">📭</div>
@@ -99,15 +100,15 @@
                             <div class="message-card fade-in" data-id="<%= msg.id %>">
                                 <div class="message-header">
                                     <div class="author-info">
-                                        <div class="avatar"><%= msg.username.charAt(0).toUpperCase() %></div>
+                                        <div class="avatar" style="background: <%= getAvatarColor(msg.username) %>;"><%= msg.username.charAt(0).toUpperCase() %></div>
                                         <div class="author-details">
                                             <span class="author-name"><%= msg.username %></span>
-                                            <span class="message-time"><%= new Date(msg.created_at).toLocaleString('zh-CN') %></span>
+                                            <span class="message-time"><i class="fas fa-clock"></i> <%= new Date(msg.created_at).toLocaleString('zh-CN') %></span>
                                         </div>
                                     </div>
                                     <% if (msg.isOwner) { %>
                                         <button class="delete-btn" onclick="deleteMessage(<%= msg.id %>)" title="删除留言">
-                                            🗑️
+                                            <i class="fas fa-trash-alt"></i>
                                         </button>
                                     <% } %>
                                 </div>
@@ -124,11 +125,20 @@
     <footer class="footer">
         <div class="container">
             <p>&copy; 2024 留言板系统 - 用心交流</p>
-            <a href="/admin/login" class="admin-footer-link">🔐 管理后台</a>
+            <a href="/admin/login" class="admin-footer-link"><i class="fas fa-lock"></i> 管理后台</a>
         </div>
     </footer>
 
     <script>
+        function getAvatarColor(username) {
+            var colors = ['#FFB3BA','#BAFFC9','#BAE1FF','#FFFFBA','#E8BAFF','#FFD4BA','#BAFFF5','#FFC8E8'];
+            if (!username) return 'linear-gradient(135deg, #2d9c7c, #6bc2a5)';
+            var hash = 0;
+            for (var i = 0; i < username.length; i++) {
+                hash = username.charCodeAt(i) + ((hash << 5) - hash);
+            }
+            return colors[Math.abs(hash) % colors.length];
+        }
         // 字数统计
         const contentTextarea = document.getElementById('content');
         const charCountSpan = document.getElementById('charCount');

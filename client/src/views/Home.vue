@@ -8,7 +8,7 @@
 
         <!-- 发表留言表单 -->
         <div v-if="authStore.isLoggedIn" class="card form-card fade-in">
-          <h3 class="card-title">✍️ 发表留言</h3>
+          <h3 class="card-title"><i class="fas fa-feather-alt"></i> 发表留言</h3>
           <form @submit.prevent="submitMessage">
             <div class="form-group">
               <textarea
@@ -22,7 +22,7 @@
               </div>
             </div>
             <button type="submit" class="btn btn-primary btn-lg" :disabled="submitting">
-              {{ submitting ? '发布中...' : '发布留言' }}
+              <i class="fas fa-paper-plane"></i> {{ submitting ? '发布中...' : '发布留言' }}
             </button>
           </form>
         </div>
@@ -30,7 +30,7 @@
         <!-- 游客提示 -->
         <div v-else class="card guest-card fade-in">
           <div class="guest-card-content">
-            <h3>👋 欢迎来到留言板</h3>
+            <h3><i class="fas fa-seedling"></i> 欢迎来到留言板</h3>
             <p>登录后即可发表留言，与大家互动交流</p>
             <div class="guest-actions">
               <router-link to="/login" class="btn btn-primary">立即登录</router-link>
@@ -41,7 +41,7 @@
 
         <!-- 留言列表 -->
         <div class="messages-section">
-          <h2 class="section-title">💬 留言列表</h2>
+          <h2 class="section-title"><i class="fas fa-comments"></i> 留言列表</h2>
           <div v-if="messages.length === 0" class="empty-state">
             <div class="empty-icon">📭</div>
             <p>暂无留言，快来第一个发言吧！</p>

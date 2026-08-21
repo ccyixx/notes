@@ -45,6 +45,12 @@ const routes = [
     name: 'AdminMessages',
     component: () => import('../views/admin/Messages.vue'),
     meta: { requiresAdmin: true }
+  },
+  {
+    path: '/admin/totp-requests',
+    name: 'AdminTotpRequests',
+    component: () => import('../views/admin/TotpRequests.vue'),
+    meta: { requiresAdmin: true }
   }
 ]
 

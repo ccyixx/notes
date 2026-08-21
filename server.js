@@ -8,6 +8,13 @@ const rateLimit = require('express-rate-limit');
 const cors = require('cors');
 const { createLoginAttemptService } = require('./loginAttemptService');
 const captchaService = require('./captchaService');
+const totpService = require('./totpService');
+const QRCode = require('qrcode');
+const crypto = require('crypto');
+
+// TOTP 密钥加密密钥（优先环境变量，开发环境有安全兜底）
+const TOTP_ENCRYPTION_KEY = process.env.TOTP_ENCRYPTION_KEY || 
+  crypto.createHash('sha256').update('totp-secret-key@2024').digest('hex');
 
 const app = express();
 const PORT = 3000;
@@ -58,9 +65,27 @@ const db = new sqlite3.Database(DB_PATH, async (err) => {
         avatar TEXT,
         status INTEGER DEFAULT 1,
         role TEXT DEFAULT 'user',
+        totp_secret TEXT,
+        totp_enabled INTEGER DEFAULT 0,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
       )`);
+
+      // 为旧库补 TOTP 列（已存在则忽略报错）
+      const addColumnIfMissing = (table, column, def) => {
+        db.all(`PRAGMA table_info(${table})`, (err, rows) => {
+          if (err || !rows) return;
+          const exists = rows.some(r => r.name === column);
+          if (!exists) {
+            db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`, (e) => {
+              if (e && !String(e.message || '').includes('duplicate column name')) console.error(e);
+            });
+          }
+        });
+      };
+      addColumnIfMissing('users', 'totp_secret', 'TEXT');
+      addColumnIfMissing('users', 'totp_enabled', 'INTEGER DEFAULT 0');
+      addColumnIfMissing('users', 'last_login', 'DATETIME');
 
       db.run(`CREATE TABLE IF NOT EXISTS messages (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -82,6 +107,16 @@ const db = new sqlite3.Database(DB_PATH, async (err) => {
 
       db.run(`CREATE INDEX IF NOT EXISTS idx_login_attempts_ip_username ON login_attempts(ip, username)`);
       db.run(`CREATE INDEX IF NOT EXISTS idx_login_attempts_ip ON login_attempts(ip)`);
+
+      db.run(`CREATE TABLE IF NOT EXISTS totp_unbind_requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        reason TEXT NOT NULL,
+        status TEXT DEFAULT 'pending',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id)
+      )`);
 
       const adminUsername = process.env.ADMIN_USERNAME || 'admin';
       const adminPassword = process.env.ADMIN_PASSWORD || 'admin123';
@@ -366,9 +401,22 @@ app.post('/api/login', async (req, res) => {
 
       await loginAttemptService.resetUserAttempts(username);
 
+      // 密码正确：若已启用 TOTP，进入两步验证待定态（不写 userId，未真正登录）
+      if (user.totp_enabled) {
+        req.session.preAuthUserId = user.id;
+        req.session.preAuthUsername = user.username;
+        req.session.preAuthRole = user.role;
+        req.session.preAuthRedirect = user.role === 'admin'
+          ? '/admin/dashboard'
+          : (redirect && String(redirect).startsWith('/') ? redirect : '/');
+        return res.json({ success: false, requireTotp: true });
+      }
+
       req.session.userId = user.id;
       req.session.username = user.username;
       req.session.role = user.role;
+
+      db.run('UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE id = ?', [user.id]);
 
       let targetUrl;
       if (user.role === 'admin') {
@@ -403,6 +451,239 @@ app.post('/api/profile', requireAuth, (req, res) => {
       }
       res.json({ success: true });
     });
+});
+
+// ==================== TOTP 两步验证 API ====================
+
+// 查询当前用户 TOTP 状态
+app.get('/api/totp/status', requireAuth, (req, res) => {
+  db.get('SELECT totp_enabled FROM users WHERE id = ?', [req.session.userId], (err, user) => {
+    if (err || !user) return res.status(404).json({ success: false, error: 'User not found' });
+    db.get('SELECT id FROM totp_unbind_requests WHERE user_id = ? AND status = ?', [req.session.userId, 'pending'], (err2, reqRow) => {
+      res.json({ success: true, enabled: !!user.totp_enabled, hasPendingRequest: !!reqRow });
+    });
+  });
+});
+
+// 绑定初始化：生成密钥 + otpauth URL + 二维码（密钥暂存 session，未落库）
+app.post('/api/totp/setup', requireAuth, async (req, res) => {
+  try {
+    const secret = totpService.generateSecret();
+    req.session.totpPendingSecret = secret;
+    req.session.totpPendingExpire = Date.now() + 5 * 60 * 1000;
+    const otpauthUrl = totpService.buildOtpauthUrl(req.session.username, secret);
+    const qrDataUrl = await QRCode.toDataURL(otpauthUrl, { width: 200, margin: 1 });
+    res.json({ success: true, secret, otpauthUrl, qrDataUrl });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ success: false, error: '生成密钥失败' });
+  }
+});
+
+// 绑定确认：校验 6 位码后加密落库启用
+app.post('/api/totp/enable', requireAuth, async (req, res) => {
+  const { code } = req.body;
+  const pending = req.session.totpPendingSecret;
+  if (!pending || !req.session.totpPendingExpire || Date.now() > req.session.totpPendingExpire) {
+    return res.status(400).json({ success: false, error: '请重新获取密钥' });
+  }
+  if (!totpService.verifyTOTP(pending, code)) {
+    return res.status(401).json({ success: false, error: '验证码错误或已过期' });
+  }
+  // 加密后落库
+  const encryptedSecret = totpService.encryptSecret(pending, TOTP_ENCRYPTION_KEY);
+  db.run('UPDATE users SET totp_secret = ?, totp_enabled = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+    [encryptedSecret, req.session.userId], (err) => {
+      if (err) {
+        console.error(err);
+        return res.status(500).json({ success: false, error: '启用失败' });
+      }
+      delete req.session.totpPendingSecret;
+      delete req.session.totpPendingExpire;
+      res.json({ success: true });
+    });
+});
+
+// 关闭 TOTP：需再次输入密码确认（防止会话被劫持后被人关闭）
+app.post('/api/totp/disable', requireAdmin, async (req, res) => {
+  const { password } = req.body;
+  if (!password) return res.status(400).json({ success: false, error: '请输入密码' });
+
+  db.get('SELECT password FROM users WHERE id = ?', [req.session.userId], async (err, user) => {
+    if (err || !user) return res.status(404).json({ success: false, error: 'User not found' });
+    const ok = await bcrypt.compare(password, user.password);
+    if (!ok) return res.status(401).json({ success: false, error: '密码错误' });
+
+    db.run('UPDATE users SET totp_secret = NULL, totp_enabled = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+      [req.session.userId], (e) => {
+        if (e) {
+          console.error(e);
+          return res.status(500).json({ success: false, error: '关闭失败' });
+        }
+        res.json({ success: true });
+      });
+  });
+});
+
+// 用户提交 TOTP 解绑申请
+app.post('/api/totp/unbind-request', requireAuth, (req, res) => {
+  const { reason } = req.body;
+  if (!reason) return res.status(400).json({ success: false, error: '请选择解绑原因' });
+
+  // 检查是否已有待处理申请
+  db.get('SELECT id FROM totp_unbind_requests WHERE user_id = ? AND status = ?', [req.session.userId, 'pending'], (err, row) => {
+    if (err) return res.status(500).json({ success: false, error: '服务器错误' });
+    if (row) return res.status(400).json({ success: false, error: '已有待处理的解绑申请，请等待管理员审核' });
+
+    db.run('INSERT INTO totp_unbind_requests (user_id, reason) VALUES (?, ?)',
+      [req.session.userId, reason], (err) => {
+        if (err) {
+          console.error(err);
+          return res.status(500).json({ success: false, error: '提交失败' });
+        }
+        res.json({ success: true });
+      });
+  });
+});
+
+// 管理员：获取 TOTP 解绑申请列表
+app.get('/api/admin/totp-requests', requireAdmin, (req, res) => {
+  const { status } = req.query;
+  let sql = `SELECT r.*, u.username FROM totp_unbind_requests r JOIN users u ON r.user_id = u.id`;
+  const params = [];
+  if (status && ['pending', 'approved', 'rejected'].includes(status)) {
+    sql += ' WHERE r.status = ?';
+    params.push(status);
+  }
+  sql += ' ORDER BY r.created_at DESC';
+  db.all(sql, params, (err, requests) => {
+    if (err) requests = [];
+    res.json({ requests });
+  });
+});
+
+// 管理员：批准解绑申请
+app.post('/api/admin/totp-requests/:id/approve', requireAdmin, (req, res) => {
+  const requestId = req.params.id;
+
+  db.get('SELECT * FROM totp_unbind_requests WHERE id = ? AND status = ?', [requestId, 'pending'], (err, reqRow) => {
+    if (err || !reqRow) {
+      return res.status(404).json({ success: false, error: '申请不存在或已处理' });
+    }
+
+    db.run('UPDATE users SET totp_secret = NULL, totp_enabled = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+      [reqRow.user_id], (err) => {
+        if (err) {
+          console.error(err);
+          return res.status(500).json({ success: false, error: '解绑失败' });
+        }
+
+        db.run('UPDATE totp_unbind_requests SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+          ['approved', requestId], (err) => {
+            if (err) console.error(err);
+            res.json({ success: true });
+          });
+      });
+  });
+});
+
+// 管理员：拒绝解绑申请
+app.post('/api/admin/totp-requests/:id/reject', requireAdmin, (req, res) => {
+  const requestId = req.params.id;
+
+  db.get('SELECT id FROM totp_unbind_requests WHERE id = ? AND status = ?', [requestId, 'pending'], (err, reqRow) => {
+    if (err || !reqRow) {
+      return res.status(404).json({ success: false, error: '申请不存在或已处理' });
+    }
+
+    db.run('UPDATE totp_unbind_requests SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+      ['rejected', requestId], (err) => {
+        if (err) {
+          console.error(err);
+          return res.status(500).json({ success: false, error: '操作失败' });
+        }
+        res.json({ success: true });
+      });
+  });
+});
+
+// 登录两步验证：校验 6 位码，通过则把待定态提升为真正登录态
+app.post('/api/login/totp-verify', async (req, res) => {
+  const { code } = req.body;
+  const userId = req.session.preAuthUserId;
+  const username = req.session.preAuthUsername;
+  const role = req.session.preAuthRole;
+  const redirect = req.session.preAuthRedirect;
+
+  if (!userId || !username) {
+    return res.status(401).json({ success: false, error: '会话已失效，请重新登录' });
+  }
+  if (!code) {
+    return res.status(400).json({ success: false, error: '请输入验证码' });
+  }
+
+  const ip = getClientIp(req);
+
+  try {
+    // 复用登录失败计数与锁定机制
+    const userAttempt = await loginAttemptService.getUserAttempt(ip, username);
+    const lock = loginAttemptService.checkLock(userAttempt);
+    if (lock) {
+      return res.status(429).json({
+        success: false,
+        error: `账号已被锁定，请 ${lock.remainingSeconds} 秒后重试`,
+        locked: true,
+        remainingSeconds: lock.remainingSeconds
+      });
+    }
+
+    db.get('SELECT totp_secret, totp_enabled FROM users WHERE id = ?', [userId], async (err, user) => {
+      if (err || !user || !user.totp_enabled || !user.totp_secret) {
+        // 清理失效的待定态
+        delete req.session.preAuthUserId;
+        delete req.session.preAuthUsername;
+        delete req.session.preAuthRole;
+        delete req.session.preAuthRedirect;
+        return res.status(400).json({ success: false, error: '未启用两步验证，请重新登录' });
+      }
+
+      // 解密后校验
+      let decryptedSecret;
+      try {
+        decryptedSecret = totpService.decryptSecret(user.totp_secret, TOTP_ENCRYPTION_KEY);
+      } catch (e) {
+        console.error('TOTP 解密失败:', e.message);
+        return res.status(500).json({ success: false, error: '服务器内部错误' });
+      }
+      if (!totpService.verifyTOTP(decryptedSecret, code)) {
+        const { userCount } = await loginAttemptService.recordFailure(ip, username);
+        const isLocked = userCount >= loginAttemptService.USER_LOCK_THRESHOLD;
+        return res.status(401).json({
+          success: false,
+          error: '验证码错误或已过期',
+          locked: isLocked,
+          remainingSeconds: isLocked ? Math.ceil(loginAttemptService.USER_LOCK_DURATION_MS / 1000) : 0
+        });
+      }
+
+      await loginAttemptService.resetUserAttempts(username);
+
+      req.session.userId = userId;
+      req.session.username = username;
+      req.session.role = role;
+      delete req.session.preAuthUserId;
+      delete req.session.preAuthUsername;
+      delete req.session.preAuthRole;
+      delete req.session.preAuthRedirect;
+
+      db.run('UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE id = ?', [userId]);
+
+      res.json({ success: true, redirectUrl: redirect || (role === 'admin' ? '/admin/dashboard' : '/') });
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, error: '服务器错误' });
+  }
 });
 
 // ==================== 管理后台 API ====================
@@ -459,9 +740,19 @@ app.post('/api/admin/login', async (req, res) => {
 
       await loginAttemptService.resetUserAttempts(username);
 
+      // 密码正确：若管理员已启用 TOTP，进入两步验证待定态
+      if (user.totp_enabled) {
+        req.session.preAuthUserId = user.id;
+        req.session.preAuthUsername = user.username;
+        req.session.preAuthRole = 'admin';
+        req.session.preAuthRedirect = '/admin/dashboard';
+        return res.json({ success: false, requireTotp: true });
+      }
+
       req.session.userId = user.id;
       req.session.username = user.username;
       req.session.role = 'admin';
+      db.run('UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE id = ?', [user.id]);
       res.json({ success: true, redirectUrl: '/admin/dashboard' });
     });
   } catch (error) {
@@ -503,6 +794,7 @@ app.get('/api/admin/stats', requireAdmin, (req, res) => {
   const userCountSql = 'SELECT COUNT(*) as count FROM users';
   const msgCountSql = 'SELECT COUNT(*) as count FROM messages';
   const todayMsgSql = `SELECT COUNT(*) as count FROM messages WHERE DATE(created_at) = DATE('now')`;
+  const pendingReqSql = `SELECT COUNT(*) as count FROM totp_unbind_requests WHERE status = 'pending'`;
 
   Promise.all([
     new Promise((resolve, reject) => {
@@ -513,18 +805,22 @@ app.get('/api/admin/stats', requireAdmin, (req, res) => {
     }),
     new Promise((resolve, reject) => {
       db.get(todayMsgSql, (err, row) => err ? reject(err) : resolve(row.count));
+    }),
+    new Promise((resolve, reject) => {
+      db.get(pendingReqSql, (err, row) => err ? reject(err) : resolve(row.count));
     })
-  ]).then(([userCount, msgCount, todayCount]) => {
+  ]).then(([userCount, msgCount, todayCount, pendingReqCount]) => {
     res.json({
       stats: {
         userCount,
         messageCount: msgCount,
-        todayMessageCount: todayCount
+        todayMessageCount: todayCount,
+        pendingTotpRequests: pendingReqCount
       }
     });
   }).catch(err => {
     console.error(err);
-    res.json({ stats: { userCount: 0, messageCount: 0, todayMessageCount: 0 } });
+    res.json({ stats: { userCount: 0, messageCount: 0, todayMessageCount: 0, pendingTotpRequests: 0 } });
   });
 });
 

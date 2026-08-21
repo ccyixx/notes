@@ -90,3 +90,70 @@ export async function deleteAdminMessage(id) {
   })
   return response.json()
 }
+
+// ==================== TOTP 两步验证 ====================
+
+export async function getTotpStatus() {
+  const response = await apiFetch('/api/totp/status')
+  return response.json()
+}
+
+export async function setupTotp() {
+  const response = await apiFetch('/api/totp/setup', { method: 'POST' })
+  return response.json()
+}
+
+export async function enableTotp(code) {
+  const response = await apiFetch('/api/totp/enable', {
+    method: 'POST',
+    body: JSON.stringify({ code })
+  })
+  return response.json()
+}
+
+export async function disableTotp(password) {
+  const response = await apiFetch('/api/totp/disable', {
+    method: 'POST',
+    body: JSON.stringify({ password })
+  })
+  return response.json()
+}
+
+// 登录两步验证（用户/管理员通用，依赖 session 待定态）
+export async function verifyLoginTotp(code) {
+  const response = await apiFetch('/api/login/totp-verify', {
+    method: 'POST',
+    body: JSON.stringify({ code })
+  })
+  return response.json()
+}
+
+// ==================== TOTP 解绑申请 ====================
+
+export async function submitUnbindRequest(reason) {
+  const response = await apiFetch('/api/totp/unbind-request', {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  })
+  return response.json()
+}
+
+export async function getAdminTotpRequests(status) {
+  const params = status ? `?status=${status}` : ''
+  const response = await apiFetch(`/api/admin/totp-requests${params}`)
+  return response.json()
+}
+
+export async function approveTotpRequest(requestId) {
+  const response = await apiFetch(`/api/admin/totp-requests/${requestId}/approve`, {
+    method: 'POST'
+  })
+  return response.json()
+}
+
+export async function rejectTotpRequest(requestId) {
+  const response = await apiFetch(`/api/admin/totp-requests/${requestId}/reject`, {
+    method: 'POST'
+  })
+  return response.json()
+}

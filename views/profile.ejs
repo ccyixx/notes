@@ -10,16 +10,16 @@
     <!-- 导航栏 -->
     <nav class="navbar">
         <div class="container">
-            <a href="/" class="logo">📝 留言板</a>
+            <a href="/" class="logo"><i class="fas fa-leaf"></i> 留言板</a>
             <div class="nav-links">
-                <span class="welcome-text">欢迎，<%= user.username %></span>
-                <a href="/profile" class="nav-link active">个人中心</a>
-                <a href="/" class="nav-link">首页</a>
+                <span class="welcome-text"><i class="fas fa-seedling"></i> 欢迎，<%= user.username %></span>
+                <a href="/" class="nav-link"><i class="fas fa-home"></i> 首页</a>
+                <a href="/profile" class="nav-link active"><i class="fas fa-id-card"></i> 个人中心</a>
                 <form action="/logout" method="POST" style="display: inline;">
-                    <button type="submit" class="btn btn-outline btn-sm">退出登录</button>
+                    <button type="submit" class="btn btn-outline btn-sm"><i class="fas fa-sign-out-alt"></i> 退出登录</button>
                 </form>
                 <% if (isAdmin) { %>
-                    <a href="/admin/dashboard" class="btn btn-primary btn-sm">管理后台</a>
+                    <a href="/admin/dashboard" class="btn btn-primary btn-sm"><i class="fas fa-crown"></i> 管理后台</a>
                 <% } %>
             </div>
         </div>
@@ -43,7 +43,7 @@
             <div class="profile-section">
                 <div class="card profile-card fade-in">
                     <div class="profile-header">
-                        <div class="profile-avatar"><%= profileUser.username.charAt(0).toUpperCase() %></div>
+                        <div class="profile-avatar" style="background: <%= getAvatarColor(profileUser.username) %>;"><%= profileUser.username.charAt(0).toUpperCase() %></div>
                         <div class="profile-info">
                             <h2 class="profile-name"><%= profileUser.username %></h2>
                             <p class="profile-join-date">加入于 <%= new Date(profileUser.created_at).toLocaleDateString('zh-CN') %></p>
@@ -99,6 +99,15 @@
     </footer>
 
     <script>
+        function getAvatarColor(username) {
+            var colors = ['#FFB3BA','#BAFFC9','#BAE1FF','#FFFFBA','#E8BAFF','#FFD4BA','#BAFFF5','#FFC8E8'];
+            if (!username) return 'linear-gradient(135deg, #2d9c7c, #6bc2a5)';
+            var hash = 0;
+            for (var i = 0; i < username.length; i++) {
+                hash = username.charCodeAt(i) + ((hash << 5) - hash);
+            }
+            return colors[Math.abs(hash) % colors.length];
+        }
         setTimeout(() => {
             document.querySelectorAll('.alert').forEach(alert => {
                 alert.style.animation = 'fadeOut 0.3s ease';

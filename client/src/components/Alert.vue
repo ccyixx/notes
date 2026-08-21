@@ -1,6 +1,6 @@
 <template>
   <div v-if="visible" :class="['alert', `alert-${type}`, 'fade-in']">
-    <strong>{{ icon }}</strong> {{ message }}
+    <strong><i :class="iconClass"></i></strong> {{ message }}
   </div>
 </template>
 
@@ -22,7 +22,7 @@ const props = defineProps({
   }
 })
 
-const icon = computed(() => {
-  return props.type === 'success' ? '✅' : '❌'
+const iconClass = computed(() => {
+  return props.type === 'success' ? 'fas fa-check-circle' : 'fas fa-exclamation-circle'
 })
 </script>

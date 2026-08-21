@@ -10,7 +10,32 @@
         <Alert v-if="errorMsg" type="error" :message="errorMsg" />
         <Alert v-if="lockMsg" type="error" :message="lockMsg" />
 
-        <form @submit.prevent="handleSubmit" class="auth-form">
+        <!-- 两步验证码输入 -->
+        <form v-if="requireTotp" @submit.prevent="handleTotpVerify" class="auth-form">
+          <div class="form-group">
+            <label for="totpCode">两步验证码</label>
+            <input
+              type="text"
+              id="totpCode"
+              v-model="totpCode"
+              placeholder="请输入 6 位验证码"
+              inputmode="numeric"
+              maxlength="6"
+              autocomplete="one-time-code"
+              :disabled="lockRemaining > 0"
+              required
+            >
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg btn-block" :disabled="loading || lockRemaining > 0">
+            {{ lockRemaining > 0 ? `锁定中（${lockRemaining}s）` : (loading ? '验证中...' : '验证并登录') }}
+          </button>
+          <button type="button" class="btn btn-outline btn-block" @click="resetTotp" :disabled="loading">
+            返回账号登录
+          </button>
+        </form>
+
+        <!-- 账号密码登录 -->
+        <form v-else @submit.prevent="handleSubmit" class="auth-form">
           <div class="form-group">
             <label for="username">用户名</label>
             <input
@@ -68,6 +93,7 @@
 import { ref, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { authStore } from '../stores/auth'
+import { verifyLoginTotp } from '../api'
 import Alert from '../components/Alert.vue'
 
 const router = useRouter()
@@ -84,6 +110,10 @@ const lockMsg = ref('')
 const lockRemaining = ref(0)
 const attemptCount = ref({ user: 0, ip: 0 })
 let lockTimer = null
+
+// 两步验证相关状态
+const requireTotp = ref(false)
+const totpCode = ref('')
 
 // 切换用户名时重置验证码与计数（不同用户间互不影响）
 watch(username, () => {
@@ -153,6 +183,14 @@ async function handleSubmit() {
       captcha.value = ''
       captchaSvg.value = ''
       router.push(data.redirectUrl)
+    } else if (data.requireTotp) {
+      // 密码正确但已启用两步验证，切换到验证码输入
+      requireTotp.value = true
+      totpCode.value = ''
+      errorMsg.value = ''
+      requireCaptcha.value = false
+      captcha.value = ''
+      captchaSvg.value = ''
     } else {
       errorMsg.value = data.error || '登录失败，请稍后重试'
       if (data.requireCaptcha) {
@@ -177,6 +215,43 @@ async function handleSubmit() {
   } finally {
     loading.value = false
   }
+}
+
+async function handleTotpVerify() {
+  if (lockRemaining.value > 0) return
+  if (!totpCode.value || totpCode.value.length !== 6) {
+    errorMsg.value = '请输入 6 位验证码'
+    return
+  }
+  loading.value = true
+  errorMsg.value = ''
+  try {
+    const data = await verifyLoginTotp(totpCode.value)
+    if (data.success) {
+      await authStore.checkAuth()
+      requireTotp.value = false
+      totpCode.value = ''
+      router.push(data.redirectUrl || '/')
+    } else {
+      errorMsg.value = data.error || '验证码错误'
+      totpCode.value = ''
+      if (data.locked && data.remainingSeconds > 0) {
+        startLockCountdown(data.remainingSeconds)
+        errorMsg.value = ''
+      }
+    }
+  } catch (e) {
+    errorMsg.value = '网络请求失败，请稍后重试'
+  } finally {
+    loading.value = false
+  }
+}
+
+function resetTotp() {
+  requireTotp.value = false
+  totpCode.value = ''
+  errorMsg.value = ''
+  lockMsg.value = ''
 }
 </script>
 

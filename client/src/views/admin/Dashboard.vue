@@ -38,6 +38,13 @@
                 <p class="stat-label">今日新增</p>
               </div>
             </div>
+            <div class="stat-card">
+              <div class="stat-icon">🔑</div>
+              <div class="stat-details">
+                <h3 class="stat-value">{{ stats.pendingTotpRequests }}</h3>
+                <p class="stat-label">待处理解绑申请</p>
+              </div>
+            </div>
           </div>
 
           <div class="card">
@@ -54,6 +61,10 @@
               <router-link to="/" class="quick-action">
                 <span class="action-icon">🏠</span>
                 <span class="action-text">查看前台</span>
+              </router-link>
+              <router-link to="/admin/totp-requests" class="quick-action">
+                <span class="action-icon">🔑</span>
+                <span class="action-text">解绑申请</span>
               </router-link>
             </div>
           </div>
